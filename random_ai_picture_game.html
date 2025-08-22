@@ -1,0 +1,141 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Random AI Picture Game</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    background: #f0f0f0;
+    padding: 20px;
+  }
+
+  h1 {
+    margin-bottom: 10px;
+  }
+
+  #imageContainer {
+    position: relative;
+    display: inline-block;
+    margin: 20px auto;
+    max-width: 90%;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+    border: 3px solid #333;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  .spinner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    border: 6px solid #f3f3f3;
+    border-top: 6px solid #007bff;
+    border-radius: 50%;
+    width: 60px;
+    height: 60px;
+    animation: spin 1s linear infinite;
+    display: none;
+  }
+
+  @keyframes spin {
+    0% { transform: translate(-50%, -50%) rotate(0deg); }
+    100% { transform: translate(-50%, -50%) rotate(360deg); }
+  }
+
+  button {
+    padding: 10px 20px;
+    font-size: 16px;
+    background: #007bff;
+    border: none;
+    border-radius: 5px;
+    color: white;
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: #0056b3;
+  }
+</style>
+</head>
+<body>
+<h1>Random AI Picture Game</h1>
+<p>Click the image or button to generate a new random AI picture!</p>
+
+<div id="imageContainer">
+  <img id="aiImage" src="https://placehold.co/400x400?text=Click+to+Generate" alt="AI generated image">
+  <div class="spinner" id="spinner"></div>
+</div>
+<br>
+<button onclick="generateImage()">Generate Random AI Picture</button>
+
+<script>
+function getRandomItem(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function generatePrompt() {
+  const subjects = ["a penguin","a banana","a robot","a wizard","an alien","a chicken","a cat","a dog","a dinosaur","a giant monster","a toaster","a rainbow","a cupcake"];
+  const actions = ["juggling","surfing","painting","dancing","playing piano","riding a skateboard","reading a book","building a castle","flying","eating spaghetti"];
+  const styles = ["in space","wearing a clown costume","as a cartoon","in a children’s book style","lego style","pixel art style","as a cyberpunk scene","in watercolor"];
+  const adjectives = ["funny","absurd","weird","chaotic","hilarious","cute","mysterious","surreal","bizarre"];
+  const colors = ["vibrant colors","pastel colors","neon lights","monochrome","rainbow palette"];
+  const times = ["at sunset","at night","in the morning","during a storm","underwater","in the clouds"];
+
+  return `${getRandomItem(subjects)} ${getRandomItem(actions)}, ${getRandomItem(styles)}, ${getRandomItem(adjectives)}, ${getRandomItem(colors)}, ${getRandomItem(times)}, wholesome, safe for work, cartoon illustration`;
+}
+
+async function generateImage() {
+  const prompt = generatePrompt();
+  const imgElement = document.getElementById("aiImage");
+  const spinner = document.getElementById("spinner");
+
+  spinner.style.display = "block";
+  imgElement.style.opacity = "0.3";
+
+  try {
+    const response = await fetch("https://aihorde.net/api/v2/generate/async", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        prompt: prompt,
+        nsfw: false,
+        r2: true,
+        models: ["stable_diffusion"]
+      })
+    });
+
+    const data = await response.json();
+    const id = data.id;
+
+    let imageBase64 = null;
+    while (!imageBase64) {
+      await new Promise(r => setTimeout(r, 4000));
+      const check = await fetch(`https://aihorde.net/api/v2/generate/status/${id}`);
+      const status = await check.json();
+      if (status.done && status.generations.length > 0) {
+        imageBase64 = status.generations[0].img;
+      }
+    }
+
+    imgElement.src = "data:image/png;base64," + imageBase64;
+  } catch (error) {
+    imgElement.src = "https://placehold.co/400x400?text=Error+Loading";
+    console.error(error);
+  } finally {
+    spinner.style.display = "none";
+    imgElement.style.opacity = "1";
+  }
+}
+
+document.getElementById("aiImage").addEventListener("click", generateImage);
+</script>
+</body>
+</html>
